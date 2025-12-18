@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-12">
+            <h3 class="mt-4 mb-4">Student Dashboard</h3>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-3 col-6">
+            <div class="card bg-info text-white shadow">
+                <div class="card-body">
+                    <h3>{{ total_attendance }}</h3>
+                    <p>Total Attendance Taken</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-6">
+            <div class="card bg-success text-white shadow">
+                <div class="card-body">
+                    <h3>{{ present_attendance }}</h3>
+                    <p>Days Present</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-6">
+            <div class="card bg-danger text-white shadow">
+                <div class="card-body">
+                    <h3>{{ absent_attendance }}</h3>
+                    <p>Days Absent</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="card bg-warning text-white shadow">
+                <div class="card-body">
+                    <h3>{{ subjects.count }}</h3>
+                    <p>Total Subjects</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'student_view_attendance' %}" class="btn btn-primary w-100 mb-3">View Detailed Attendance</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

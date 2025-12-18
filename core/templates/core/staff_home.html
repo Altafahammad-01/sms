@@ -1,0 +1,62 @@
+{% extends 'core/base.html' %}
+
+{% block content %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#">Staff Panel</a>
+    <div class="d-flex">
+      <span class="navbar-text me-3">Welcome, {{ user.first_name }}</span>
+      <a href="{% url 'logout' %}" class="btn btn-danger btn-sm">Logout</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <nav class="col-md-2 d-none d-md-block bg-light sidebar min-vh-100 p-3">
+            <div class="sidebar-sticky">
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="{% url 'staff_home' %}">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'take_attendance' %}">Take Attendance</a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+            <h3>Staff Dashboard</h3>
+            
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="card text-white bg-info mb-3">
+                        <div class="card-header">My Students</div>
+                        <div class="card-body">
+                            <h3 class="card-title">{{ students_count }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card text-white bg-warning mb-3">
+                        <div class="card-header">Total Attendance Taken</div>
+                        <div class="card-body">
+                            <h3 class="card-title">{{ attendance_count }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h4 class="mt-4">My Subjects</h4>
+            <ul class="list-group">
+                {% for subject in subjects %}
+                <li class="list-group-item">{{ subject.name }} ({{ subject.course.name }})</li>
+                {% empty %}
+                <li class="list-group-item">No subjects assigned yet.</li>
+                {% endfor %}
+            </ul>
+        </main>
+    </div>
+</div>
+{% endblock %}

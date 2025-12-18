@@ -1,0 +1,61 @@
+{% extends 'core/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h3 class="mt-4 mb-4">Admin Dashboard</h3>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-3 col-6">
+            <div class="card bg-primary text-white shadow">
+                <div class="card-body">
+                    <h3>{{ student_count }}</h3>
+                    <p>Total Students</p>
+                </div>
+                <div class="card-footer text-white">
+                    <a href="{% url 'add_student' %}" class="text-white text-decoration-none">More Info <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-6">
+            <div class="card bg-success text-white shadow">
+                <div class="card-body">
+                    <h3>{{ staff_count }}</h3>
+                    <p>Total Staff</p>
+                </div>
+                <div class="card-footer text-white">
+                    <a href="{% url 'add_staff' %}" class="text-white text-decoration-none">More Info <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="card bg-warning text-dark shadow">
+                <div class="card-body">
+                    <h3>{{ course_count }}</h3>
+                    <p>Total Courses</p>
+                </div>
+                <div class="card-footer text-dark">
+                    <a href="{% url 'add_course' %}" class="text-dark text-decoration-none">More Info <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="card bg-danger text-white shadow">
+                <div class="card-body">
+                    <h3>{{ subject_count }}</h3>
+                    <p>Total Subjects</p>
+                </div>
+                <div class="card-footer text-white">
+                    <a href="{% url 'add_subject' %}" class="text-white text-decoration-none">More Info <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
