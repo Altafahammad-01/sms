@@ -29,6 +29,88 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.AlterField(
+            model_name="subject",
+            name="course",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="subjects",
+                to="core.course",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="staff",
+            name="admin",
+            field=models.OneToOneField(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="staff",
+                to="core.customuser",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="student",
+            name="admin",
+            field=models.OneToOneField(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="student",
+                to="core.customuser",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="student",
+            name="gender",
+            field=models.CharField(
+                choices=[("M", "Male"), ("F", "Female"), ("O", "Other")],
+                max_length=1,
+            ),
+        ),
+        migrations.AlterField(
+            model_name="attendance",
+            name="subject",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="attendance_sessions",
+                to="core.subject",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="attendancereport",
+            name="student",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="attendance_reports",
+                to="core.student",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="attendancereport",
+            name="attendance",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="reports",
+                to="core.attendance",
+            ),
+        ),
+        migrations.AlterModelOptions(
+            name="course",
+            options={"ordering": ("name",)},
+        ),
+        migrations.AlterModelOptions(
+            name="sessionyear",
+            options={"ordering": ("-session_start",)},
+        ),
+        migrations.AlterModelOptions(
+            name="subject",
+            options={"ordering": ("course__name", "name")},
+        ),
+        migrations.AlterModelOptions(
+            name="student",
+            options={"ordering": ("admin__last_name", "admin__first_name", "admin__username")},
+        ),
+        migrations.AlterModelOptions(
+            name="attendance",
+            options={"ordering": ("-attendance_date",)},
+        ),
+        migrations.AlterField(
             model_name="staff",
             name="address",
             field=models.TextField(blank=True),
