@@ -23,6 +23,15 @@ from .models import (
 )
 
 
+def _posted_object(model, raw_id, **filters):
+    """Return a model instance for a posted integer ID, or None for invalid input."""
+    try:
+        object_id = int(raw_id)
+    except (TypeError, ValueError):
+        return None
+    return model.objects.filter(pk=object_id, **filters).first()
+
+
 def role_required(*allowed_roles):
     """Require an authenticated user with one of the supplied account types."""
     def decorator(view_func):
@@ -214,8 +223,8 @@ def add_student_save(request):
         "address": request.POST.get("address", "").strip(),
         "gender": request.POST.get("gender", ""),
     }
-    course = Course.objects.filter(pk=request.POST.get("course")).first()
-    session = SessionYear.objects.filter(pk=request.POST.get("session")).first()
+    course = _posted_object(Course, request.POST.get("course"))
+    session = _posted_object(SessionYear, request.POST.get("session"))
     if not all(fields.values()) or course is None or session is None:
         messages.error(request, "Complete all required student fields and select a valid course and session.")
         return redirect("add_student")
@@ -272,8 +281,8 @@ def add_subject(request):
 @require_POST
 def add_subject_save(request):
     name = request.POST.get("subject_name", "").strip()
-    course = Course.objects.filter(pk=request.POST.get("course")).first()
-    staff = CustomUser.objects.filter(pk=request.POST.get("staff"), user_type="2", is_active=True).first()
+    course = _posted_object(Course, request.POST.get("course"))
+    staff = _posted_object(CustomUser, request.POST.get("staff"), user_type="2", is_active=True)
     if not name or course is None or staff is None:
         messages.error(request, "Provide a subject name and select a valid course and staff member.")
         return redirect("add_subject")
@@ -305,8 +314,10 @@ def take_attendance(request):
 @role_required("2")
 @require_POST
 def get_students(request):
-    subject = get_object_or_404(Subject, pk=request.POST.get("subject"), staff=request.user)
-    session = get_object_or_404(SessionYear, pk=request.POST.get("session"))
+    subject = _posted_object(Subject, request.POST.get("subject"), staff=request.user)
+    session = _posted_object(SessionYear, request.POST.get("session"))
+    if subject is None or session is None:
+        return JsonResponse({"error": "Select a valid subject and academic session."}, status=400)
     students = Student.objects.filter(
         course=subject.course,
         session_year=session,
@@ -325,8 +336,10 @@ def get_students(request):
 @role_required("2")
 @require_POST
 def save_attendance_data(request):
-    subject = get_object_or_404(Subject, pk=request.POST.get("subject_id"), staff=request.user)
-    session = get_object_or_404(SessionYear, pk=request.POST.get("session_id"))
+    subject = _posted_object(Subject, request.POST.get("subject_id"), staff=request.user)
+    session = _posted_object(SessionYear, request.POST.get("session_id"))
+    if subject is None or session is None:
+        return JsonResponse({"error": "The selected subject or academic session is invalid."}, status=400)
     attendance_date = parse_date(request.POST.get("attendance_date", ""))
 
     if attendance_date is None:
@@ -346,6 +359,8 @@ def save_attendance_data(request):
             if status not in (0, 1, False, True):
                 raise ValueError
             student_status[student_id] = bool(status)
+        if len(student_status) != len(submitted):
+            raise ValueError
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return JsonResponse({"error": "The attendance submission is invalid."}, status=400)
 
@@ -393,7 +408,9 @@ def student_view_attendance(request):
 def student_view_attendance_post(request):
     student = get_object_or_404(Student, admin=request.user)
     subjects = Subject.objects.filter(course=student.course)
-    subject = get_object_or_404(subjects, pk=request.POST.get("subject"))
+    subject = _posted_object(Subject, request.POST.get("subject"), course=student.course)
+    if subject is None:
+        return render(request, "core/student_view_attendance.html", {"subjects": subjects})
     start_date = parse_date(request.POST.get("start_date", ""))
     end_date = parse_date(request.POST.get("end_date", ""))
 
