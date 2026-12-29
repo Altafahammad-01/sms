@@ -172,3 +172,18 @@ class CollegeManagementWorkflowTests(TestCase):
         response = self.client.get(reverse("delete_course", args=[self.course.pk]))
         self.assertEqual(response.status_code, 405)
         self.assertTrue(Course.objects.filter(pk=self.course.pk).exists())
+    def test_staff_cannot_record_attendance_outside_academic_session(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.post(
+            reverse("save_attendance_data"),
+            {
+                "subject_id": self.subject.pk,
+                "session_id": self.session.pk,
+                "attendance_date": "2027-06-01",
+                "student_ids": json.dumps([{"id": self.student.pk, "status": 1}]),
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Attendance.objects.count(), 0)
+
