@@ -4,9 +4,8 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
@@ -139,8 +138,8 @@ def delete_course(request, course_id):
     try:
         course.delete()
         messages.success(request, "Course deleted successfully.")
-    except Exception:
-        messages.error(request, "This course cannot be deleted while dependent records exist.")
+    except ProtectedError:
+        messages.error(request, "This course cannot be deleted while students are enrolled in it.")
     return redirect("add_course")
 
 
@@ -332,6 +331,8 @@ def save_attendance_data(request):
 
     if attendance_date is None:
         return JsonResponse({"error": "A valid attendance date is required."}, status=400)
+    if not session.session_start <= attendance_date <= session.session_end:
+        return JsonResponse({"error": "The attendance date must fall within the selected academic session."}, status=400)
 
     try:
         submitted = json.loads(request.POST.get("student_ids", "[]"))
