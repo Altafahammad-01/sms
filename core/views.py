@@ -69,6 +69,7 @@ def do_login(request):
 
 
 @login_required(login_url="login_page")
+@require_POST
 def user_logout(request):
     logout(request)
     return redirect("login_page")
