@@ -1,336 +1,421 @@
-from django.shortcuts import render, redirect 
-from django.http import HttpResponse          
-from django.contrib import messages
-from .models import CustomUser, Course, SessionYear, Staff, Subject, Student, Attendance, AttendanceReport
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 import json
+from functools import wraps
+
+from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
+
+from .models import (
+    Attendance,
+    AttendanceReport,
+    Course,
+    CustomUser,
+    SessionYear,
+    Staff,
+    Student,
+    Subject,
+)
+
+
+def role_required(*allowed_roles):
+    """Require an authenticated user with one of the supplied account types."""
+    def decorator(view_func):
+        @wraps(view_func)
+        @login_required(login_url="login_page")
+        def wrapped(request, *args, **kwargs):
+            if str(request.user.user_type) not in allowed_roles:
+                return HttpResponseForbidden("You do not have permission to access this page.")
+            return view_func(request, *args, **kwargs)
+        return wrapped
+    return decorator
+
 
 def login_page(request):
+    if request.user.is_authenticated:
+        return redirect("admin_home" if request.user.user_type == "1"
+                        else "staff_home" if request.user.user_type == "2"
+                        else "student_home")
     return render(request, "core/login.html")
 
+
+@require_POST
 def do_login(request):
-    if request.method != "POST":
-        return HttpResponse("<h2>Method Not Allowed</h2>")
-    user_email = request.POST.get("email")
-    user_pass = request.POST.get("password")
+    username = request.POST.get("username", "").strip()
+    password = request.POST.get("password", "")
+    user = authenticate(request, username=username, password=password)
 
-    user = authenticate(request, username=user_email, password=user_pass)
+    if user is None:
+        messages.error(request, "Invalid username or password.")
+        return redirect("login_page")
 
-    if user is not None:
-        login(request, user)
-        user_type = user.user_type
+    login(request, user)
+    if user.user_type == "1":
+        return redirect("admin_home")
+    if user.user_type == "2":
+        return redirect("staff_home")
+    if user.user_type == "3":
+        return redirect("student_home")
 
-        if user_type == '1':
-            return redirect('admin_home')
-        elif user_type == '2':
-            return redirect('staff_home')
-        elif user_type == '3':
-            return redirect('student_home')
-        else:
-            return redirect('admin_home')
-    else:
-        messages.error(request, "Invalid Login Details")
-        return redirect('login_page')
+    logout(request)
+    messages.error(request, "This account has an invalid role.")
+    return redirect("login_page")
 
+
+@login_required(login_url="login_page")
 def user_logout(request):
     logout(request)
-    return redirect('login_page')
+    return redirect("login_page")
 
+
+@role_required("1")
 def admin_home(request):
-    student_count = Student.objects.all().count()
-    staff_count = Staff.objects.all().count()
-    course_count = Course.objects.all().count()
-    subject_count = Subject.objects.all().count()
-
     context = {
-        "student_count": student_count,
-        "staff_count": staff_count,
-        "course_count": course_count,
-        "subject_count": subject_count
+        "student_count": Student.objects.count(),
+        "staff_count": Staff.objects.count(),
+        "course_count": Course.objects.count(),
+        "subject_count": Subject.objects.count(),
     }
     return render(request, "core/admin_home.html", context)
 
+
+@role_required("2")
 def staff_home(request):
-    return render(request, "core/staff_home.html")
-
-def student_home(request):
-    return render(request, "core/student_home.html")
-
-def add_course(request):
-    courses = Course.objects.all()
-    return render(request, "core/add_course.html", {"courses": courses})
-def delete_course(request, course_id):
-    try:
-        course = Course.objects.get(id=course_id)
-        course.delete()
-        messages.success(request, "Course Deleted Successfully")
-    except:
-        messages.error(request, "Failed to Delete Course")
-    return redirect('add_course')
-
-def add_course_save(request):
-    if request.method != "POST":
-        return HttpResponse("Method Not Allowed")
-
-def add_staff(request):
-    staffs = Staff.objects.all()
-    return render(request, "core/add_staff.html", {"staffs": staffs})
-def delete_staff(request, staff_id):
-    try:
-        staff = Staff.objects.get(id=staff_id)
-        staff.admin.delete()
-        messages.success(request, "Staff Deleted Successfully")
-    except:
-        messages.error(request, "Failed to Delete Staff")
-    return redirect('add_staff')
-
-def add_student(request):
-    courses = Course.objects.all()
-    sessions = SessionYear.objects.all()
-    students = Student.objects.all() 
-    
+    subjects = Subject.objects.filter(staff=request.user).select_related("course")
+    course_ids = subjects.values_list("course_id", flat=True)
     context = {
-        "courses": courses, 
-        "sessions": sessions,
-        "students": students 
-    }
-    return render(request, "core/add_student.html", context)
-
-def delete_student(request, student_id):
-    try:
-        student = Student.objects.get(id=student_id)
-        student.admin.delete()
-        messages.success(request, "Student Deleted Successfully")
-    except:
-        messages.error(request, "Failed to Delete Student")
-        
-    return redirect('add_student')
-
-
-def add_subject(request):
-    courses = Course.objects.all()
-    staffs = CustomUser.objects.filter(user_type=2)
-    subjects = Subject.objects.all()
-    context = {
-        "courses": courses,
-        "staffs": staffs,
-        "subjects": subjects
-    }
-    return render(request, "core/add_subject.html", context)
-def delete_subject(request, subject_id):
-    try:
-        subject = Subject.objects.get(id=subject_id)
-        subject.delete()
-        messages.success(request, "Subject Deleted Successfully")
-    except:
-        messages.error(request, "Failed to Delete Subject")
-    return redirect('add_subject')
-
-
-
-def staff_home(request):
-    staff_obj = Staff.objects.get(admin=request.user)
-    
-    subjects = Subject.objects.filter(staff=request.user)
-    
-    course_id_list = subjects.values_list('course_id', flat=True)
-    students_count = Student.objects.filter(course__in=course_id_list).count()
-    
-    attendance_count = Attendance.objects.filter(subject__in=subjects).count()
-    
-    context = {
-        "students_count": students_count,
-        "attendance_count": attendance_count,
-        "subjects": subjects
+        "students_count": Student.objects.filter(course_id__in=course_ids).count(),
+        "attendance_count": Attendance.objects.filter(subject__in=subjects).count(),
+        "subjects": subjects,
     }
     return render(request, "core/staff_home.html", context)
 
 
-def add_staff_save(request):
-    if request.method != "POST":
-        return HttpResponse("Method Not Allowed")
-    
-    first_name = request.POST.get("first_name")
-    last_name = request.POST.get("last_name")
-    username = request.POST.get("username")
-    email = request.POST.get("email")
-    password = request.POST.get("password")
-    address = request.POST.get("address")
-
-    try:
-        user = CustomUser.objects.create_user(username=username, password=password, email=email, first_name=first_name, last_name=last_name, user_type=2)
-        user.staff.address = address
-        user.staff.save()
-        messages.success(request, "Successfully Added Staff")
-        return redirect('add_staff')
-    except Exception as e:
-        messages.error(request, "Failed to Add Staff: " + str(e))
-        return redirect('add_staff')
-
-def add_subject_save(request):
-    if request.method != "POST":
-        return HttpResponse("Method Not Allowed")
-
-    subject_name = request.POST.get("subject_name")
-    course_id = request.POST.get("course")
-    staff_id = request.POST.get("staff")
-
-    try:
-        course_obj = Course.objects.get(id=course_id)
-        staff_obj = CustomUser.objects.get(id=staff_id)
-
-        subject = Subject(name=subject_name, course=course_obj, staff=staff_obj)
-        subject.save()
-        messages.success(request, "Successfully Added Subject")
-        return redirect('add_subject')
-    except Exception as e:
-        messages.error(request, "Failed to Add Subject: " + str(e))
-        return redirect('add_subject')
-
-def add_student(request):
-    courses = Course.objects.all()
-    sessions = SessionYear.objects.all()
-    
+@role_required("3")
+def student_home(request):
+    student = get_object_or_404(Student, admin=request.user)
+    reports = AttendanceReport.objects.filter(student=student)
+    subjects = Subject.objects.filter(course=student.course)
     context = {
-        "courses": courses,
-        "sessions": sessions
+        "total_attendance": reports.count(),
+        "present_attendance": reports.filter(status=True).count(),
+        "absent_attendance": reports.filter(status=False).count(),
+        "subjects": subjects,
     }
-    
+    return render(request, "core/student_home.html", context)
+
+
+@role_required("1")
+def add_course(request):
+    return render(request, "core/add_course.html", {"courses": Course.objects.all()})
+
+
+@role_required("1")
+@require_POST
+def add_course_save(request):
+    name = request.POST.get("course", "").strip()
+    if not name:
+        messages.error(request, "Course name is required.")
+    else:
+        try:
+            Course.objects.create(name=name)
+            messages.success(request, "Course added successfully.")
+        except IntegrityError:
+            messages.error(request, "A course with that name already exists.")
+    return redirect("add_course")
+
+
+@role_required("1")
+@require_POST
+def delete_course(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    try:
+        course.delete()
+        messages.success(request, "Course deleted successfully.")
+    except Exception:
+        messages.error(request, "This course cannot be deleted while dependent records exist.")
+    return redirect("add_course")
+
+
+@role_required("1")
+def add_staff(request):
+    return render(request, "core/add_staff.html", {"staffs": Staff.objects.select_related("admin")})
+
+
+@role_required("1")
+@require_POST
+def add_staff_save(request):
+    data = {
+        "first_name": request.POST.get("first_name", "").strip(),
+        "last_name": request.POST.get("last_name", "").strip(),
+        "username": request.POST.get("username", "").strip(),
+        "email": request.POST.get("email", "").strip(),
+        "password": request.POST.get("password", ""),
+        "address": request.POST.get("address", "").strip(),
+    }
+    if not all(data.values()):
+        messages.error(request, "All staff fields are required.")
+        return redirect("add_staff")
+
+    try:
+        with transaction.atomic():
+            user = CustomUser.objects.create_user(
+                username=data["username"],
+                email=data["email"],
+                password=data["password"],
+                first_name=data["first_name"],
+                last_name=data["last_name"],
+                user_type="2",
+            )
+            user.staff.address = data["address"]
+            user.staff.save(update_fields=["address"])
+        messages.success(request, "Staff account created successfully.")
+    except IntegrityError:
+        messages.error(request, "That username may already be in use.")
+    except Exception:
+        messages.error(request, "Unable to create the staff account. Check the submitted details.")
+    return redirect("add_staff")
+
+
+@role_required("1")
+@require_POST
+def delete_staff(request, staff_id):
+    staff = get_object_or_404(Staff, pk=staff_id)
+    staff.admin.delete()
+    messages.success(request, "Staff account deleted.")
+    return redirect("add_staff")
+
+
+@role_required("1")
+def add_student(request):
+    context = {
+        "courses": Course.objects.all(),
+        "sessions": SessionYear.objects.all(),
+        "students": Student.objects.select_related("admin", "course", "session_year"),
+    }
     return render(request, "core/add_student.html", context)
 
+
+@role_required("1")
+@require_POST
 def add_student_save(request):
-    if request.method != "POST":
-        return HttpResponse("Method Not Allowed")
-
-    first_name = request.POST.get("first_name")
-    last_name = request.POST.get("last_name")
-    username = request.POST.get("username")
-    email = request.POST.get("email")
-    password = request.POST.get("password")
-    address = request.POST.get("address")
-    gender = request.POST.get("gender")
-    
-    course_id = request.POST.get("course")
-    session_id = request.POST.get("session")
-    
-    profile_pic = request.FILES.get("profile_pic")
+    fields = {
+        "first_name": request.POST.get("first_name", "").strip(),
+        "last_name": request.POST.get("last_name", "").strip(),
+        "username": request.POST.get("username", "").strip(),
+        "email": request.POST.get("email", "").strip(),
+        "password": request.POST.get("password", ""),
+        "address": request.POST.get("address", "").strip(),
+        "gender": request.POST.get("gender", ""),
+    }
+    course = Course.objects.filter(pk=request.POST.get("course")).first()
+    session = SessionYear.objects.filter(pk=request.POST.get("session")).first()
+    if not all(fields.values()) or course is None or session is None:
+        messages.error(request, "Complete all required student fields and select a valid course and session.")
+        return redirect("add_student")
+    if fields["gender"] not in dict(Student.GENDER_CHOICES):
+        messages.error(request, "Select a valid gender option.")
+        return redirect("add_student")
 
     try:
-        course_obj = Course.objects.get(id=course_id)
-        session_obj = SessionYear.objects.get(id=session_id)
+        with transaction.atomic():
+            user = CustomUser.objects.create_user(
+                username=fields["username"],
+                email=fields["email"],
+                password=fields["password"],
+                first_name=fields["first_name"],
+                last_name=fields["last_name"],
+                user_type="3",
+            )
+            Student.objects.create(
+                admin=user,
+                address=fields["address"],
+                gender=fields["gender"],
+                course=course,
+                session_year=session,
+                profile_pic=request.FILES.get("profile_pic"),
+            )
+        messages.success(request, "Student account created successfully.")
+    except IntegrityError:
+        messages.error(request, "That username may already be in use.")
+    except Exception:
+        messages.error(request, "Unable to create the student account. Check the submitted details.")
+    return redirect("add_student")
 
-        user = CustomUser.objects.create_user(username=username, password=password, email=email, first_name=first_name, last_name=last_name, user_type=3)
 
-        user.student = Student.objects.create(
-            admin=user, 
-            course=course_obj, 
-            session_year=session_obj, 
-            address=address, 
-            gender=gender, 
-            profile_pic=profile_pic
-        )
-        user.save()
+@role_required("1")
+@require_POST
+def delete_student(request, student_id):
+    student = get_object_or_404(Student, pk=student_id)
+    student.admin.delete()
+    messages.success(request, "Student account deleted.")
+    return redirect("add_student")
 
-        messages.success(request, "Successfully Added Student")
-        return redirect('add_student')
-    except Exception as e:
-        messages.error(request, "Failed to Add Student: " + str(e))
-        return redirect('add_student')
 
-def add_course_save(request):
-    if request.method != "POST":
-        return HttpResponse("Method Not Allowed")
-    
-    course_name = request.POST.get("course")
-    
-    try:
-        course_model = Course(name=course_name)
-        course_model.save()
-        messages.success(request, "Successfully Added Course")
-        return redirect('add_course') 
-    except:
-        messages.error(request, "Failed to Add Course")
-        return redirect('add_course') 
-
-def take_attendance(request):
-    subjects = Subject.objects.filter(staff=request.user)
-    sessions = SessionYear.objects.all()
+@role_required("1")
+def add_subject(request):
     context = {
-        "subjects": subjects,
-        "sessions": sessions
+        "courses": Course.objects.all(),
+        "staffs": CustomUser.objects.filter(user_type="2", is_active=True),
+        "subjects": Subject.objects.select_related("course", "staff"),
+    }
+    return render(request, "core/add_subject.html", context)
+
+
+@role_required("1")
+@require_POST
+def add_subject_save(request):
+    name = request.POST.get("subject_name", "").strip()
+    course = Course.objects.filter(pk=request.POST.get("course")).first()
+    staff = CustomUser.objects.filter(pk=request.POST.get("staff"), user_type="2", is_active=True).first()
+    if not name or course is None or staff is None:
+        messages.error(request, "Provide a subject name and select a valid course and staff member.")
+        return redirect("add_subject")
+    try:
+        Subject.objects.create(name=name, course=course, staff=staff)
+        messages.success(request, "Subject added successfully.")
+    except IntegrityError:
+        messages.error(request, "That subject already exists for the selected course.")
+    return redirect("add_subject")
+
+
+@role_required("1")
+@require_POST
+def delete_subject(request, subject_id):
+    get_object_or_404(Subject, pk=subject_id).delete()
+    messages.success(request, "Subject deleted successfully.")
+    return redirect("add_subject")
+
+
+@role_required("2")
+def take_attendance(request):
+    context = {
+        "subjects": Subject.objects.filter(staff=request.user).select_related("course"),
+        "sessions": SessionYear.objects.all(),
     }
     return render(request, "core/take_attendance.html", context)
 
-def student_view_attendance(request):
-    try:
-        student = Student.objects.get(admin=request.user)
-    except Student.DoesNotExist:
-        return HttpResponse("Access Denied: You are not a Student.")
-        
-    subjects = Subject.objects.filter(course=student.course)
-    context = {"subjects": subjects}
-    return render(request, "core/student_view_attendance.html", context)
 
-def student_view_attendance_post(request):
-    subject_id = request.POST.get("subject")
-    start_date = request.POST.get("start_date")
-    end_date = request.POST.get("end_date")
-
-    subject_obj = Subject.objects.get(id=subject_id)
-    student_obj = Student.objects.get(admin=request.user)
-
-    attendance_data = AttendanceReport.objects.filter(
-        attendance__subject=subject_obj,
-        student=student_obj
-    )
-
-    return render(request, "core/student_view_attendance.html", {
-        "subjects": Subject.objects.filter(course=student_obj.course),
-        "attendance_reports": attendance_data,
-        "selected_subject": subject_obj
+@role_required("2")
+@require_POST
+def get_students(request):
+    subject = get_object_or_404(Subject, pk=request.POST.get("subject"), staff=request.user)
+    session = get_object_or_404(SessionYear, pk=request.POST.get("session"))
+    students = Student.objects.filter(
+        course=subject.course,
+        session_year=session,
+    ).select_related("admin").order_by("admin__last_name", "admin__first_name")
+    return JsonResponse({
+        "students": [
+            {
+                "id": student.pk,
+                "name": student.admin.get_full_name() or student.admin.username,
+            }
+            for student in students
+        ]
     })
 
-@csrf_exempt
-def get_students(request):
-    subject_id = request.POST.get("subject")
-    session_id = request.POST.get("session")
+
+@role_required("2")
+@require_POST
+def save_attendance_data(request):
+    subject = get_object_or_404(Subject, pk=request.POST.get("subject_id"), staff=request.user)
+    session = get_object_or_404(SessionYear, pk=request.POST.get("session_id"))
+    attendance_date = parse_date(request.POST.get("attendance_date", ""))
+
+    if attendance_date is None:
+        return JsonResponse({"error": "A valid attendance date is required."}, status=400)
 
     try:
-        subject = Subject.objects.get(id=subject_id)
-        students = Student.objects.filter(course=subject.course, session_year_id=session_id)
-        
-        student_data = []
-        for student in students:
-            data = {
-                "id": student.id, 
-                "name": student.admin.first_name + " " + student.admin.last_name
-            }
-            student_data.append(data)
-            
-        return JsonResponse(json.dumps(student_data), safe=False)
-    except Exception as e:
-        return JsonResponse([], safe=False)
+        submitted = json.loads(request.POST.get("student_ids", "[]"))
+        if not isinstance(submitted, list) or not submitted:
+            return JsonResponse({"error": "Select at least one student."}, status=400)
 
-@csrf_exempt
-def save_attendance_data(request):
-    student_ids = request.POST.get("student_ids")
-    subject_id = request.POST.get("subject_id")
-    attendance_date = request.POST.get("attendance_date")
-    session_id = request.POST.get("session_id")
+        student_status = {}
+        for item in submitted:
+            student_id = int(item["id"])
+            status = item["status"]
+            if status not in (0, 1, False, True):
+                raise ValueError
+            student_status[student_id] = bool(status)
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return JsonResponse({"error": "The attendance submission is invalid."}, status=400)
 
-    subject_model = Subject.objects.get(id=subject_id)
-    session_model = SessionYear.objects.get(id=session_id)
+    students = Student.objects.filter(
+        pk__in=student_status,
+        course=subject.course,
+        session_year=session,
+    )
+    if students.count() != len(student_status):
+        return JsonResponse({"error": "One or more selected students do not belong to this subject's course and session."}, status=400)
 
-    attendance = Attendance(subject=subject_model, attendance_date=attendance_date, session_year=session_model)
-    attendance.save()
+    try:
+        with transaction.atomic():
+            attendance, created = Attendance.objects.get_or_create(
+                subject=subject,
+                session_year=session,
+                attendance_date=attendance_date,
+            )
+            if not created:
+                return JsonResponse({"error": "Attendance has already been recorded for this subject, session, and date."}, status=409)
 
-    student_json = json.loads(student_ids)
-    
-    for stud in student_json:
-        student = Student.objects.get(id=stud['id'])
-        attendance_report = AttendanceReport(student=student, attendance=attendance, status=stud['status'])
-        attendance_report.save()
+            AttendanceReport.objects.bulk_create([
+                AttendanceReport(
+                    attendance=attendance,
+                    student=student,
+                    status=student_status[student.pk],
+                )
+                for student in students
+            ])
+    except IntegrityError:
+        return JsonResponse({"error": "Attendance could not be saved because a conflicting record exists."}, status=409)
 
-    return HttpResponse("OK")
+    return JsonResponse({"message": "Attendance saved successfully."}, status=201)
+
+
+@role_required("3")
+def student_view_attendance(request):
+    student = get_object_or_404(Student, admin=request.user)
+    subjects = Subject.objects.filter(course=student.course)
+    return render(request, "core/student_view_attendance.html", {"subjects": subjects})
+
+
+@role_required("3")
+@require_POST
+def student_view_attendance_post(request):
+    student = get_object_or_404(Student, admin=request.user)
+    subjects = Subject.objects.filter(course=student.course)
+    subject = get_object_or_404(subjects, pk=request.POST.get("subject"))
+    start_date = parse_date(request.POST.get("start_date", ""))
+    end_date = parse_date(request.POST.get("end_date", ""))
+
+    if start_date is None or end_date is None or start_date > end_date:
+        messages.error(request, "Enter a valid date range. The start date must not be after the end date.")
+        return render(request, "core/student_view_attendance.html", {
+            "subjects": subjects,
+            "selected_subject": subject,
+            "start_date": request.POST.get("start_date", ""),
+            "end_date": request.POST.get("end_date", ""),
+        })
+
+    attendance_reports = AttendanceReport.objects.filter(
+        student=student,
+        attendance__subject=subject,
+        attendance__session_year=student.session_year,
+        attendance__attendance_date__range=(start_date, end_date),
+    ).select_related("attendance", "attendance__subject").order_by("-attendance__attendance_date")
+
+    return render(request, "core/student_view_attendance.html", {
+        "subjects": subjects,
+        "attendance_reports": attendance_reports,
+        "selected_subject": subject,
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "searched": True,
+    })
