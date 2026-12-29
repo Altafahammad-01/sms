@@ -32,11 +32,12 @@ class SessionYear(models.Model):
 
 
 class Course(models.Model):
-    name = models.CharField(max_length=120, unique=True)
+    name = models.CharField(max_length=120)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ("name",)
+        constraints = [models.UniqueConstraint(fields=("name",), name="unique_course_name")]
 
     def __str__(self):
         return self.name
