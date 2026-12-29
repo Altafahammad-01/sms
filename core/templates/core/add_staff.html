@@ -2,41 +2,41 @@
 
 {% block content %}
 <div class="container-fluid">
-    <div class="row">
-        <div class="col-md-4">
+    <div class="row g-4">
+        <div class="col-lg-4">
             <div class="card shadow">
-                <div class="card-header bg-success text-white"><h5>Add Staff</h5></div>
+                <div class="card-header bg-success text-white"><h5 class="mb-0">Add Staff</h5></div>
                 <div class="card-body">
                     <form action="{% url 'add_staff_save' %}" method="post">
                         {% csrf_token %}
-                        <div class="form-group mb-3"><label>First Name</label><input type="text" name="first_name" class="form-control" required></div>
-                        <div class="form-group mb-3"><label>Last Name</label><input type="text" name="last_name" class="form-control" required></div>
-                        <div class="form-group mb-3"><label>Email</label><input type="email" name="email" class="form-control" required></div>
-                        <div class="form-group mb-3"><label>Username</label><input type="text" name="username" class="form-control" required></div>
-                        <div class="form-group mb-3"><label>Password</label><input type="password" name="password" class="form-control" required></div>
-                        <div class="form-group mb-3"><label>Address</label><input type="text" name="address" class="form-control" required></div>
-                        <button type="submit" class="btn btn-success w-100">Add Staff</button>
+                        <div class="mb-3"><label class="form-label">First Name</label><input type="text" name="first_name" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">Last Name</label><input type="text" name="last_name" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">Username</label><input type="text" name="username" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">Temporary Password</label><input type="password" name="password" class="form-control" autocomplete="new-password" required></div>
+                        <div class="mb-3"><label class="form-label">Address</label><textarea name="address" class="form-control" rows="2" required></textarea></div>
+                        <button type="submit" class="btn btn-success w-100">Create Staff Account</button>
                     </form>
                 </div>
             </div>
         </div>
-        <div class="col-md-8">
+        <div class="col-lg-8">
             <div class="card shadow">
-                <div class="card-header bg-dark text-white"><h5>Manage Staff</h5></div>
+                <div class="card-header bg-dark text-white"><h5 class="mb-0">Manage Staff</h5></div>
                 <div class="card-body">
-                    <table class="table table-bordered table-hover">
-                        <thead><tr><th>Name</th><th>Email</th><th>Address</th><th>Action</th></tr></thead>
-                        <tbody>
-                            {% for staff in staffs %}
-                            <tr>
-                                <td>{{ staff.admin.first_name }} {{ staff.admin.last_name }}</td>
-                                <td>{{ staff.admin.email }}</td>
-                                <td>{{ staff.address }}</td>
-                                <td><a href="{% url 'delete_staff' staff.id %}" class="btn btn-danger btn-sm" onclick="return confirm('Delete this Staff?')">Delete</a></td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle">
+                            <thead><tr><th>Name</th><th>Email</th><th>Address</th><th>Action</th></tr></thead>
+                            <tbody>
+                                {% for staff in staffs %}
+                                <tr>
+                                    <td>{{ staff.admin.get_full_name|default:staff.admin.username }}</td><td>{{ staff.admin.email }}</td><td>{{ staff.address }}</td>
+                                    <td><form method="post" action="{% url 'delete_staff' staff.id %}" onsubmit="return confirm('Delete this staff account and its assigned subjects?');">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm">Delete</button></form></td>
+                                </tr>
+                                {% empty %}<tr><td colspan="4" class="text-center text-muted">No staff accounts have been added.</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
