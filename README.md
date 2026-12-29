@@ -1,112 +1,127 @@
 # College Student Management System
 
-A Django-based web application for managing core college records and recording student attendance. The system provides separate interfaces for HOD/administrators, staff members, and students, with academic data stored in a relational SQLite database.
+A role-based college administration and attendance management web application built with Django. The system provides separate HOD, staff, and student workflows for maintaining academic records and recording subject-wise attendance.
 
 ## Overview
 
-The application brings together basic academic administration and subject-wise attendance workflows.
+The application centralizes basic academic administration and attendance tracking.
 
-- **HOD / Administrator:** manages courses, staff accounts, student accounts, and subject assignments.
-- **Staff:** views assigned subjects, selects an academic session, retrieves the students enrolled in the subject's course, and records attendance.
-- **Student:** accesses a student interface and can view attendance records for subjects associated with their course.
+- **HOD:** manages courses, staff accounts, student accounts, and subject assignments.
+- **Staff:** accesses assigned subjects, selects an academic session, retrieves enrolled students, and records attendance.
+- **Student:** views attendance statistics and subject-wise attendance history for their own academic session.
 
-The project is an academic Django application demonstrating custom user modelling, relational data management, server-rendered pages, and asynchronous attendance operations.
+The project demonstrates custom Django authentication, role-based view authorization, relational data modelling, server-rendered templates, asynchronous browser requests, database integrity constraints, and automated tests.
 
 ## Features
 
-### 1. User accounts and login
+### Authentication and access control
 
-- Custom Django user model with three account types: HOD, Staff, and Student.
-- Login and logout functionality using Django authentication.
-- Redirects authenticated users to the interface associated with their account type.
-- Automatically creates a staff profile when a Staff account is created.
-- HOD accounts can be created through Django's `createsuperuser` command; the custom user model defaults to the HOD account type.
+- Custom Django user model with HOD, Staff, and Student account types.
+- Login using username and password.
+- Role-specific redirects and protected application views.
+- Staff profile creation when a staff account is created.
+- CSRF protection on form submissions and asynchronous attendance requests.
+- Logout through a POST request.
 
-**Login uses the account username and password.** The login form's username input is named `email` internally, but authentication is performed against the username field.
+The HOD account is created using Django's `createsuperuser` command. The custom user model defaults to the HOD role.
 
-### 2. HOD / Administrator interface
+### HOD administration
 
-- Dashboard with summary counts for students, staff, courses, and subjects.
-- Add and delete academic courses.
-- Create staff accounts with basic profile information.
+- Dashboard totals for students, staff, courses, and subjects.
+- Create and delete courses.
+- Create staff accounts and manage staff records.
 - Create student accounts with name, username, email, address, gender, course, academic session, and optional profile image.
-- Create subjects and associate each subject with a course and a staff account.
-- View existing course, staff, student, and subject records in management tables.
+- Create subjects and assign each subject to a course and a staff member.
+- Manage records through dedicated pages.
+- Manage academic session dates through Django Admin.
 
-### 3. Staff interface
+### Staff dashboard and attendance
 
-- Staff dashboard showing assigned subjects.
-- Displays the number of students across courses associated with the staff member's assigned subjects.
-- Displays the number of attendance entries recorded for those subjects.
+- View subjects assigned to the logged-in staff member.
+- View student totals for courses associated with assigned subjects.
+- View the number of attendance sessions recorded for assigned subjects.
 - Select an assigned subject and an academic session.
-- Fetches students enrolled in the selected subject's course and session through an asynchronous request.
-- Presents students as checkboxes to record attendance.
-- Saves attendance against the selected subject, session, and date.
-- Checked students are saved as Present; unchecked students are saved as Absent.
+- Retrieve only students enrolled in the selected subject's course and session.
+- Mark each student Present or Absent.
+- Record attendance for a date within the selected academic session.
+- Prevent duplicate attendance sessions for the same subject, academic session, and date.
+- Validate that submitted students belong to the selected subject's course and session.
+- Save an attendance session and its student reports atomically.
 
-### 4. Student interface
+Checked students are recorded as Present; unchecked students are recorded as Absent.
 
-- Student-specific navigation and dashboard page.
-- Lists subjects associated with the student's course on the attendance page.
-- Allows a student to select a subject and view their recorded Present/Absent attendance entries with attendance dates.
+### Student dashboard and attendance history
 
-The student dashboard template contains cards for attendance totals and subject counts, but the current view does not provide the required context data. Those values are therefore not implemented as working dashboard statistics yet.
+- Student-specific dashboard and navigation.
+- Dashboard totals for attendance records, days present, days absent, and subjects associated with the student's course.
+- Select a subject and date range to view attendance history.
+- Date-range filtering is applied to the selected student's records.
+- Attendance history is restricted to the student's own academic session and enrolled course.
+- Clear feedback when no attendance records match the selected range.
 
 ## Application Workflow
 
-1. Create an HOD account and sign in.
-2. Add the academic courses.
-3. Create academic session records through Django Admin at `/admin/`.
-4. Create staff accounts.
-5. Create student accounts and assign each student to a course and session.
-6. Create subjects, linking each subject to a course and a staff account.
-7. A staff member signs in, selects an assigned subject and academic session, and fetches the matching students.
-8. The staff member selects the attendance date, marks students present or absent, and submits the attendance.
-9. Students can sign in and view their attendance records by subject.
+1. Create an HOD account with `python manage.py createsuperuser`.
+2. Sign in using the HOD username and password.
+3. Add courses through the HOD dashboard.
+4. Create academic session records through Django Admin at `/admin/`.
+5. Create staff accounts.
+6. Add students and assign each student to a course and academic session.
+7. Create subjects and assign each subject to a course and a staff member.
+8. Staff sign in, select an assigned subject and academic session, retrieve the enrolled students, and record attendance.
+9. Students sign in to view their dashboard and attendance history.
 
 ## Technology Stack
 
 | Area | Technology |
 |---|---|
-| Language | Python |
+| Language | Python 3.12+ |
 | Backend framework | Django 6.0 |
 | Frontend | Django Templates, HTML, CSS, JavaScript |
 | UI framework | Bootstrap 5 |
 | Icons | Font Awesome |
 | Database | SQLite |
 | Asynchronous requests | Fetch API |
-| Form integration | django-crispy-forms, crispy-bootstrap5 |
 | Image handling | Pillow |
+| Forms integration | django-crispy-forms, crispy-bootstrap5 |
+| Automated testing | Django TestCase |
+| CI | GitHub Actions |
 
-Bootstrap and Font Awesome are loaded from external CDNs in the base template.
+Bootstrap and Font Awesome are loaded from external CDNs.
 
 ## Data Model
 
-The application defines the following models in `core/models.py`:
+The application defines these models in `core/models.py`:
 
-| Model | Responsibility |
+| Model | Purpose |
 |---|---|
-| `CustomUser` | Authentication account with an HOD, Staff, or Student user type |
-| `SessionYear` | Start and end dates for an academic session |
-| `Course` | Academic course information |
-| `Subject` | Subject associated with a course and an assigned staff user |
-| `Staff` | Staff profile linked one-to-one with a user account |
-| `Student` | Student profile, including course, academic session, address, gender, and optional profile image |
-| `Attendance` | Attendance event associated with a subject, date, and academic session |
-| `AttendanceReport` | Individual student's attendance status for an attendance event |
+| `CustomUser` | Authentication account with HOD, Staff, or Student role |
+| `SessionYear` | Academic session start and end dates |
+| `Course` | Academic course |
+| `Subject` | Subject linked to a course and assigned staff account |
+| `Staff` | Staff profile linked one-to-one with a user |
+| `Student` | Student profile linked to a user, course, and academic session |
+| `Attendance` | Attendance event for a subject, session, and date |
+| `AttendanceReport` | Individual student's Present/Absent status for an attendance event |
 
-### Main relationships
+### Data integrity rules
 
-- A Staff profile and a Student profile each reference a user account.
-- A course can be associated with multiple subjects and students.
-- Each subject references one course and one staff user.
-- An attendance event references one subject and one academic session.
-- Attendance reports connect individual students to an attendance event and store a Boolean Present/Absent status.
+- Course names are unique.
+- A subject name can occur only once within the same course.
+- A subject can be assigned only to a Staff account through the model's role restriction.
+- A student is linked to one course and one academic session.
+- Courses and academic sessions cannot be deleted while students depend on them.
+- An attendance event is unique per subject, academic session, and date.
+- A student can have only one attendance report per attendance event.
+- Attendance dates must fall within the selected academic session.
 
 ## Project Structure
 
 ```text
 sms/
+├── .github/
+│   └── workflows/
+│       └── django-checks.yml
 ├── core/
 │   ├── migrations/
 │   ├── templates/
@@ -132,15 +147,17 @@ sms/
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
+├── .env.example
 ├── .gitignore
-└── manage.py
+├── manage.py
+└── requirements.txt
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.12 or a version supported by Django 6.0
+- Python 3.12 or later
 - pip
 - Git
 
@@ -160,92 +177,131 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-**Windows**
+**Windows PowerShell**
 
 ```powershell
 py -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 ```
 
 ### 3. Install dependencies
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install "Django>=6.0,<6.1" django-crispy-forms crispy-bootstrap5 Pillow
+pip install -r requirements.txt
 ```
 
-### 4. Apply database migrations
+### 4. Configure environment variables
+
+Copy the example file:
+
+```bash
+cp .env.example .env
+```
+
+Generate a new Django secret key:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Replace the placeholder value of `DJANGO_SECRET_KEY` in `.env` with the generated key. Keep the real `.env` file out of version control.
+
+Load the variables into the current terminal session:
+
+```bash
+set -a
+source .env
+set +a
+```
+
+The settings module reads environment variables directly; it does not automatically load `.env`.
+
+### 5. Apply migrations
 
 ```bash
 python manage.py migrate
 ```
 
-### 5. Create an administrator account
+### 6. Create the HOD account
 
 ```bash
 python manage.py createsuperuser
 ```
 
-The custom user model defaults to user type `1` (HOD). Use this account to sign in to the application.
+The custom user model defaults to the HOD role for this account.
 
-### 6. Run the development server
+### 7. Run the development server
 
 ```bash
 python manage.py runserver
 ```
 
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a browser.
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and sign in with the HOD username and password.
 
-## Initial Data Setup
+### 8. Configure academic data
 
-Before using the attendance workflow:
+Open [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/) and create at least one academic session before adding students. Then use the HOD dashboard to create courses, staff, students, and subjects.
 
-1. Sign in with the HOD account.
-2. Add one or more courses.
-3. Open Django Admin at [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/) and create the required academic session records.
-4. Add staff accounts from the HOD interface.
-5. Add students and assign each student to a course and academic session.
-6. Add subjects and assign each subject to a course and staff member.
-7. Sign in as a staff member to record attendance for an assigned subject.
+## Running Tests and Checks
 
-## Configuration and Storage
+Run Django's system checks:
 
-- The default database is SQLite, configured in `school_project/settings.py`.
-- The database file is created as `db.sqlite3` when migrations are applied.
-- Student profile images are uploaded under the `profile_pic/` media directory.
-- Django media and static paths are configured in the project settings.
-- Bootstrap and Font Awesome assets are loaded from external CDN URLs.
+```bash
+python manage.py check
+```
 
-## Current Limitations and Security Considerations
+Check that model changes are represented by migrations:
 
-This section reflects the current repository implementation. The application should be treated as an academic project/development build, not as a production-ready college management system.
+```bash
+python manage.py makemigrations --check --dry-run
+```
 
-- **View authorization is incomplete:** most application views do not enforce login and role permissions at the view level. Role-specific navigation in templates is not a security boundary.
-- **Student dashboard is incomplete:** the student home view renders the page without calculating or passing the attendance totals and subject data expected by the template.
-- **Date-range filtering is not implemented:** the student attendance form accepts start and end dates, but the view currently retrieves records by student and subject without applying those dates.
-- **Attendance endpoints need hardening:** the student-fetch and attendance-save endpoints are CSRF-exempt and do not perform sufficient authorization or input validation.
-- **Attendance integrity checks are missing:** the save endpoint does not prevent duplicate attendance events or verify that every submitted student belongs to the selected course and session.
-- **Attendance request handling is basic:** invalid IDs or malformed submitted data may cause server errors; robust error handling and transactional writes are needed.
-- **Automated tests are absent:** `core/tests.py` currently contains no meaningful test cases.
-- **Dependency file is missing:** the repository does not include a `requirements.txt` or lock file.
-- **Development settings must not be deployed:** `DEBUG` is enabled, `ALLOWED_HOSTS` is empty, and the Django secret key is hard-coded in the tracked settings file. Rotate that key and move secrets into environment variables before any deployment. Follow Django's deployment checklist.
-- **Data deletion needs review:** related records use a mixture of cascade and non-cascade deletion rules; deletion workflows should be tested to avoid integrity errors or unintended data loss.
-- **Student form validation needs attention:** the current gender form values do not match the one-character values defined by the model choices.
+Run the automated test suite:
 
-## Potential Improvements
+```bash
+python manage.py test
+```
 
-- Add authentication and role-based authorization decorators or mixins to every protected view and endpoint.
-- Complete the student dashboard with attendance totals, present/absent counts, subject information, and attendance percentages.
-- Implement start-date and end-date filtering for student attendance history.
-- Validate attendance submissions against the logged-in staff member's assigned subjects, course, academic session, and student enrolments.
-- Enforce one attendance event per subject/session/date as appropriate and prevent duplicate reports.
-- Remove CSRF exemptions and use Django's standard CSRF protection for asynchronous requests.
-- Use database transactions for attendance creation and report insertion.
-- Add edit/update operations and safer confirmation flows for academic records.
-- Add automated tests for authentication, permissions, CRUD operations, and attendance workflows.
-- Add pagination, search, and form validation to management pages.
-- Add a `requirements.txt` file and environment-based settings.
-- Improve accessibility, responsive behaviour, and user-facing error handling.
+The test suite covers role restrictions, student dashboard statistics, date-filtered attendance history, staff student lookup, attendance creation, duplicate attendance prevention, course/session validation, and POST-only deletion.
+
+A GitHub Actions workflow runs Django checks, migration-state checks, and tests on pushes and pull requests to `main`.
+
+## Configuration
+
+- **Database:** SQLite, stored in `db.sqlite3`.
+- **Secret key:** required through `DJANGO_SECRET_KEY`.
+- **Debug mode:** controlled by `DJANGO_DEBUG`; defaults to `True` for local development.
+- **Allowed hosts:** comma-separated through `DJANGO_ALLOWED_HOSTS`.
+- **Time zone:** `Asia/Kolkata`.
+- **Media uploads:** student profile images are stored under `media/profile_pic/`.
+- **Static files:** Django static settings are configured in `school_project/settings.py`.
+
+## Current Limitations
+
+This is an academic project and is not yet a production-ready college information system.
+
+- The application does not currently provide edit/update screens for existing courses, staff, students, or subjects.
+- Academic session creation and maintenance are performed through Django Admin rather than a dedicated HOD page.
+- Password reset, password change, and account recovery workflows are not implemented.
+- Student profile image upload still needs explicit file-size and image-validation policies.
+- The interface does not yet include pagination, search, bulk import, or report export.
+- Attendance corrections and reopening an already-recorded attendance session are not supported; duplicate sessions are rejected.
+- SQLite is suitable for this project's local academic use, but a production deployment should evaluate a managed database, backups, and concurrency requirements.
+- Production deployment still requires HTTPS, secure cookie settings, production static/media storage, logging, monitoring, backups, and a deployment-specific Django security review.
+
+**Secret-key history note:** an earlier version of the repository contained a hard-coded development secret key. The current settings no longer contain that value, but deleting it from the latest file does not remove it from previous Git commits. Treat the old key as exposed, generate a new key for every deployment, and consider cleaning the repository history before deploying.
+
+## Future Improvements
+
+- Add update workflows for academic records and student/staff profiles.
+- Add password reset and secure account recovery.
+- Add attendance correction with an auditable change history.
+- Add student search, pagination, bulk import, and CSV/PDF report export.
+- Add configurable attendance percentage summaries and low-attendance alerts.
+- Add stronger upload validation and storage controls.
+- Expand automated tests for all role-specific CRUD and edge cases.
+- Add production settings, deployment documentation, and database backup procedures.
 
 ## Project Information
 
@@ -257,4 +313,4 @@ This section reflects the current repository implementation. The application sho
 
 ---
 
-The project demonstrates Django fundamentals including a custom authentication model, relational database design, role-specific interfaces, academic record management, and an attendance workflow using asynchronous browser requests.
+The project provides a practical implementation of role-based Django application design, academic record management, relational database constraints, and a validated attendance workflow.
