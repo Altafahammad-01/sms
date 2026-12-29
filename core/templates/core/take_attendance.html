@@ -1,39 +1,28 @@
 {% extends 'core/base.html' %}
 
 {% block content %}
-<div class="container mt-5">
+<div class="container mt-4">
     <a href="{% url 'staff_home' %}" class="btn btn-secondary mb-3">Back to Dashboard</a>
-    
-    <div class="card card-primary">
-        <div class="card-header bg-primary text-white">
-            <h3 class="card-title">Take Attendance</h3>
-        </div>
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white"><h3 class="mb-0">Take Attendance</h3></div>
         <div class="card-body">
-            
-            <div class="form-group mb-3">
-                <label>Subject</label>
-                <select class="form-control" name="subject" id="subject">
-                    {% for subject in subjects %}
-                        <option value="{{ subject.id }}">{{ subject.name }}</option>
-                    {% endfor %}
+            {% csrf_token %}
+            <div class="mb-3">
+                <label for="subject" class="form-label">Assigned Subject</label>
+                <select class="form-select" name="subject" id="subject" required>
+                    <option value="" selected disabled>Select subject</option>
+                    {% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }} — {{ subject.course.name }}</option>{% endfor %}
                 </select>
             </div>
-
-            <div class="form-group mb-3">
-                <label>Session Year</label>
-                <select class="form-control" name="session_year" id="session_year">
-                    {% for session in sessions %}
-                        <option value="{{ session.id }}">{{ session.session_start }} to {{ session.session_end }}</option>
-                    {% endfor %}
+            <div class="mb-3">
+                <label for="session_year" class="form-label">Academic Session</label>
+                <select class="form-select" name="session_year" id="session_year" required>
+                    <option value="" selected disabled>Select session</option>
+                    {% for session in sessions %}<option value="{{ session.id }}">{{ session.session_start }} to {{ session.session_end }}</option>{% endfor %}
                 </select>
             </div>
-
-            <div class="card-footer">
-                <button type="button" class="btn btn-primary w-100" id="fetch_student">Fetch Students</button>
-            </div>
-            
-            <div id="student_data" class="mt-4"></div>
-
+            <button type="button" class="btn btn-primary w-100" id="fetch_student">Fetch Students</button>
+            <div id="student_data" class="mt-4" aria-live="polite"></div>
         </div>
     </div>
 </div>
@@ -41,100 +30,112 @@
 
 {% block custom_js %}
 <script>
-    document.addEventListener("DOMContentLoaded", function(){
-        const fetchBtn = document.getElementById("fetch_student");
-        const studentContainer = document.getElementById("student_data");
+document.addEventListener("DOMContentLoaded", () => {
+    const fetchButton = document.getElementById("fetch_student");
+    const studentContainer = document.getElementById("student_data");
+    const csrfToken = document.querySelector("[name=csrfmiddlewaretoken]").value;
 
-        fetchBtn.addEventListener("click", function(){
-            const subject = document.getElementById("subject").value;
-            const session = document.getElementById("session_year").value;
+    fetchButton.addEventListener("click", async () => {
+        const subject = document.getElementById("subject").value;
+        const session = document.getElementById("session_year").value;
+        if (!subject || !session) {
+            studentContainer.innerHTML = '<div class="alert alert-warning">Select both a subject and an academic session.</div>';
+            return;
+        }
 
-            // 1. AJAX Call to fetch students
-            const formData = new FormData();
-            formData.append("subject", subject);
-            formData.append("session", session);
+        const formData = new FormData();
+        formData.append("subject", subject);
+        formData.append("session", session);
 
-            fetch("{% url 'get_students' %}", {
+        fetchButton.disabled = true;
+        try {
+            const response = await fetch("{% url 'get_students' %}", {
                 method: "POST",
-                body: formData,
-            })
-            .then(response => response.json())
-            .then(data => {
-                const parsedData = JSON.parse(data);
-                
-                if(parsedData.length === 0){
-                    studentContainer.innerHTML = "<div class='alert alert-warning'>No Students Found</div>";
-                    return;
-                }
-
-                // 2. Build the Student List (Checkboxes)
-                let html = `
-                    <div class='form-group'>
-                        <label>Attendance Date: </label>
-                        <input type='date' class='form-control' id='attendance_date' required>
-                    </div>
-                    <div class='row'>`;
-                
-                parsedData.forEach(stud => {
-                    html += `
-                    <div class='col-lg-3'>
-                        <div class='form-check card p-3'>
-                            <input type='checkbox' checked='checked' name='student_data[]' value='${stud.id}'> 
-                            <label class='form-check-label'>${stud.name}</label>
-                        </div>
-                    </div>`;
-                });
-
-                html += `</div>
-                         <button id='save_attendance' class='btn btn-success w-100 mt-3'>Save Attendance</button>`;
-                
-                studentContainer.innerHTML = html;
-                
-                // 3. Attach Event Listener to the NEW Save Button
-                document.getElementById("save_attendance").addEventListener("click", saveAttendance);
+                headers: { "X-CSRFToken": csrfToken },
+                body: formData
             });
-        });
-
-        function saveAttendance(){
-            const studentIds = [];
-            const subject = document.getElementById("subject").value;
-            const session = document.getElementById("session_year").value;
-            const date = document.getElementById("attendance_date").value;
-
-            if(date == ""){
-                alert("Please Select Date");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Unable to fetch students.");
+            if (!data.students.length) {
+                studentContainer.innerHTML = '<div class="alert alert-warning">No students are enrolled in this course and session.</div>';
                 return;
             }
 
-            // Loop through checkboxes to see who is Present (Checked) or Absent (Unchecked)
-            const checkboxes = document.querySelectorAll("input[name='student_data[]']");
-            checkboxes.forEach(chk => {
-                studentIds.push({
-                    "id": chk.value, 
-                    "status": chk.checked ? 1 : 0 
-                });
+            const wrapper = document.createElement("div");
+            wrapper.innerHTML = `
+                <div class="mb-3">
+                    <label for="attendance_date" class="form-label">Attendance Date</label>
+                    <input type="date" class="form-control" id="attendance_date" required>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong>Mark attendance</strong>
+                    <small class="text-muted">Checked = Present · Unchecked = Absent</small>
+                </div>
+                <div id="student_checkboxes" class="row g-2"></div>
+                <button type="button" id="save_attendance" class="btn btn-success w-100 mt-3">Save Attendance</button>
+            `;
+            const list = wrapper.querySelector("#student_checkboxes");
+            data.students.forEach(student => {
+                const column = document.createElement("div");
+                column.className = "col-md-6 col-lg-4";
+                const label = document.createElement("label");
+                label.className = "form-check border rounded p-3 d-flex gap-2 align-items-center";
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.className = "form-check-input mt-0";
+                checkbox.value = student.id;
+                checkbox.checked = true;
+                const name = document.createElement("span");
+                name.textContent = student.name;
+                label.append(checkbox, name);
+                column.append(label);
+                list.append(column);
             });
-
-            // 4. AJAX Call to Save
-            const formData = new FormData();
-            formData.append("student_ids", JSON.stringify(studentIds));
-            formData.append("subject_id", subject);
-            formData.append("attendance_date", date);
-            formData.append("session_id", session);
-
-            fetch("{% url 'save_attendance_data' %}", {
-                method: "POST",
-                body: formData,
-            })
-            .then(response => {
-                if(response.ok){
-                    alert("Attendance Saved!");
-                    location.reload();
-                } else {
-                    alert("Error Saving Attendance");
-                }
-            });
+            studentContainer.replaceChildren(wrapper);
+            wrapper.querySelector("#save_attendance").addEventListener("click", saveAttendance);
+        } catch (error) {
+            studentContainer.innerHTML = '<div class="alert alert-danger"></div>';
+            studentContainer.querySelector(".alert").textContent = error.message;
+        } finally {
+            fetchButton.disabled = false;
         }
     });
+
+    async function saveAttendance() {
+        const date = document.getElementById("attendance_date").value;
+        if (!date) {
+            alert("Select the attendance date.");
+            return;
+        }
+
+        const checkboxes = document.querySelectorAll("#student_checkboxes input[type=checkbox]");
+        const studentIds = Array.from(checkboxes, checkbox => ({
+            id: checkbox.value,
+            status: checkbox.checked ? 1 : 0
+        }));
+        const formData = new FormData();
+        formData.append("student_ids", JSON.stringify(studentIds));
+        formData.append("subject_id", document.getElementById("subject").value);
+        formData.append("attendance_date", date);
+        formData.append("session_id", document.getElementById("session_year").value);
+
+        const saveButton = document.getElementById("save_attendance");
+        saveButton.disabled = true;
+        try {
+            const response = await fetch("{% url 'save_attendance_data' %}", {
+                method: "POST",
+                headers: { "X-CSRFToken": csrfToken },
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Unable to save attendance.");
+            studentContainer.innerHTML = '<div class="alert alert-success"></div>';
+            studentContainer.querySelector(".alert").textContent = data.message;
+        } catch (error) {
+            alert(error.message);
+            saveButton.disabled = false;
+        }
+    }
+});
 </script>
 {% endblock %}
