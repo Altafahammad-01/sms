@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -26,6 +27,11 @@ class SessionYear(models.Model):
 
     class Meta:
         ordering = ("-session_start",)
+
+    def clean(self):
+        super().clean()
+        if self.session_start and self.session_end and self.session_start > self.session_end:
+            raise ValidationError({"session_end": "Session end date must be on or after the start date."})
 
     def __str__(self):
         return f"{self.session_start} to {self.session_end}"
