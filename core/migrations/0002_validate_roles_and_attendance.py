@@ -29,6 +29,11 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.AlterField(
+            model_name="staff",
+            name="address",
+            field=models.TextField(blank=True),
+        ),
+        migrations.AlterField(
             model_name="student",
             name="course",
             field=models.ForeignKey(
