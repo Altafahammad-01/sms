@@ -91,7 +91,7 @@ Bootstrap and Font Awesome are loaded from external CDNs.
 
 ## Data Model
 
-The application defines these models in `core/models.py`:
+The application defines these models in `academics/models.py`:
 
 | Model | Purpose |
 |---|---|
@@ -122,10 +122,10 @@ sms/
 ├── .github/
 │   └── workflows/
 │       └── django-checks.yml
-├── core/
+├── academics/
 │   ├── migrations/
 │   ├── templates/
-│   │   └── core/
+│   │   └── academics/
 │   │       ├── base.html
 │   │       ├── login.html
 │   │       ├── admin_home.html
@@ -142,7 +142,7 @@ sms/
 │   ├── models.py
 │   ├── tests.py
 │   └── views.py
-├── school_project/
+├── config/
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py
@@ -152,6 +152,8 @@ sms/
 ├── manage.py
 └── requirements.txt
 ```
+
+The Python application package is `academics`. Its Django app label remains `core` to preserve the existing migration history and database table names during this refactor.
 
 ## Getting Started
 
@@ -275,7 +277,7 @@ A GitHub Actions workflow runs Django checks, migration-state checks, and tests 
 - **Allowed hosts:** comma-separated through `DJANGO_ALLOWED_HOSTS`.
 - **Time zone:** `Asia/Kolkata`.
 - **Media uploads:** student profile images are stored under `media/profile_pic/`.
-- **Static files:** Django static settings are configured in `school_project/settings.py`.
+- **Static files:** Django static settings are configured in `config/settings.py`.
 
 ## Current Limitations
 

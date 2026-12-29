@@ -50,7 +50,7 @@ def login_page(request):
         return redirect("admin_home" if request.user.user_type == "1"
                         else "staff_home" if request.user.user_type == "2"
                         else "student_home")
-    return render(request, "core/login.html")
+    return render(request, "academics/login.html")
 
 
 @require_POST
@@ -91,7 +91,7 @@ def admin_home(request):
         "course_count": Course.objects.count(),
         "subject_count": Subject.objects.count(),
     }
-    return render(request, "core/admin_home.html", context)
+    return render(request, "academics/admin_home.html", context)
 
 
 @role_required("2")
@@ -103,7 +103,7 @@ def staff_home(request):
         "attendance_count": Attendance.objects.filter(subject__in=subjects).count(),
         "subjects": subjects,
     }
-    return render(request, "core/staff_home.html", context)
+    return render(request, "academics/staff_home.html", context)
 
 
 @role_required("3")
@@ -117,12 +117,12 @@ def student_home(request):
         "absent_attendance": reports.filter(status=False).count(),
         "subjects": subjects,
     }
-    return render(request, "core/student_home.html", context)
+    return render(request, "academics/student_home.html", context)
 
 
 @role_required("1")
 def add_course(request):
-    return render(request, "core/add_course.html", {"courses": Course.objects.all()})
+    return render(request, "academics/add_course.html", {"courses": Course.objects.all()})
 
 
 @role_required("1")
@@ -154,7 +154,7 @@ def delete_course(request, course_id):
 
 @role_required("1")
 def add_staff(request):
-    return render(request, "core/add_staff.html", {"staffs": Staff.objects.select_related("admin")})
+    return render(request, "academics/add_staff.html", {"staffs": Staff.objects.select_related("admin")})
 
 
 @role_required("1")
@@ -208,7 +208,7 @@ def add_student(request):
         "sessions": SessionYear.objects.all(),
         "students": Student.objects.select_related("admin", "course", "session_year"),
     }
-    return render(request, "core/add_student.html", context)
+    return render(request, "academics/add_student.html", context)
 
 
 @role_required("1")
@@ -274,7 +274,7 @@ def add_subject(request):
         "staffs": CustomUser.objects.filter(user_type="2", is_active=True),
         "subjects": Subject.objects.select_related("course", "staff"),
     }
-    return render(request, "core/add_subject.html", context)
+    return render(request, "academics/add_subject.html", context)
 
 
 @role_required("1")
@@ -308,7 +308,7 @@ def take_attendance(request):
         "subjects": Subject.objects.filter(staff=request.user).select_related("course"),
         "sessions": SessionYear.objects.all(),
     }
-    return render(request, "core/take_attendance.html", context)
+    return render(request, "academics/take_attendance.html", context)
 
 
 @role_required("2")
@@ -400,7 +400,7 @@ def save_attendance_data(request):
 def student_view_attendance(request):
     student = get_object_or_404(Student, admin=request.user)
     subjects = Subject.objects.filter(course=student.course)
-    return render(request, "core/student_view_attendance.html", {"subjects": subjects})
+    return render(request, "academics/student_view_attendance.html", {"subjects": subjects})
 
 
 @role_required("3")
@@ -411,13 +411,13 @@ def student_view_attendance_post(request):
     subject = _posted_object(Subject, request.POST.get("subject"), course=student.course)
     if subject is None:
         messages.error(request, "Select a subject from your enrolled course.")
-        return render(request, "core/student_view_attendance.html", {"subjects": subjects})
+        return render(request, "academics/student_view_attendance.html", {"subjects": subjects})
     start_date = parse_date(request.POST.get("start_date", ""))
     end_date = parse_date(request.POST.get("end_date", ""))
 
     if start_date is None or end_date is None or start_date > end_date:
         messages.error(request, "Enter a valid date range. The start date must not be after the end date.")
-        return render(request, "core/student_view_attendance.html", {
+        return render(request, "academics/student_view_attendance.html", {
             "subjects": subjects,
             "selected_subject": subject,
             "start_date": request.POST.get("start_date", ""),
@@ -431,7 +431,7 @@ def student_view_attendance_post(request):
         attendance__attendance_date__range=(start_date, end_date),
     ).select_related("attendance", "attendance__subject").order_by("-attendance__attendance_date")
 
-    return render(request, "core/student_view_attendance.html", {
+    return render(request, "academics/student_view_attendance.html", {
         "subjects": subjects,
         "attendance_reports": attendance_reports,
         "selected_subject": subject,
