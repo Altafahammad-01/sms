@@ -410,6 +410,7 @@ def student_view_attendance_post(request):
     subjects = Subject.objects.filter(course=student.course)
     subject = _posted_object(Subject, request.POST.get("subject"), course=student.course)
     if subject is None:
+        messages.error(request, "Select a subject from your enrolled course.")
         return render(request, "core/student_view_attendance.html", {"subjects": subjects})
     start_date = parse_date(request.POST.get("start_date", ""))
     end_date = parse_date(request.POST.get("end_date", ""))
