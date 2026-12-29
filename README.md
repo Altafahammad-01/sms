@@ -108,7 +108,7 @@ The application defines these models in `core/models.py`:
 
 - Course names are unique.
 - A subject name can occur only once within the same course.
-- A subject can be assigned only to a Staff account through the model's role restriction.
+- The application subject-assignment workflow accepts active Staff accounts and validates the selected role on the server.
 - A student is linked to one course and one academic session.
 - Courses and academic sessions cannot be deleted while students depend on them.
 - An attendance event is unique per subject, academic session, and date.
